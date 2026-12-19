@@ -13,6 +13,10 @@ The server is now a Rust program rather than a Python package. `cargo install --
 - **MCPB**: The bundle now contains the compiled binary instead of a `uvx` launcher. Build it with `./build_mcpb.sh`.
 - **Docs**: README, CLAUDE.md and the integration test plan describe the Rust server. The README now lists tools under their real, underscored names (`get_inbox`, not `get-inbox`).
 
+### Licensing
+
+- **Apache 2.0 for the Database Reader**: `src/things/` is a translation of things.py, which is Apache-licensed, where the Python server only depended on it. The repository now includes `LICENSE-APACHE`, those files carry a notice of their origin and of having been changed, and the crate and bundle declare `MIT AND Apache-2.0`. The rest of the code remains MIT.
+
 ### Behaviour changes
 
 - **Repeating To-Dos in Upcoming**: `get_upcoming` now includes the next occurrence of repeating to-dos, with a `next_instance_start_date` field, following things.py 1.1.0 (the Python server was locked to 1.0.1).

@@ -96,6 +96,7 @@ This is a Model Context Protocol (MCP) server, written in Rust, that bridges MCP
 - Blank optional string arguments are treated as absent
 - **Someday Project Filtering**: Tasks from Someday projects are filtered out of Today, Upcoming, and Anytime views to match the Things UI behavior and reduce clutter
 - Supports both stdio (default) and HTTP transport modes
+- **Licensing**: the project is MIT, but `database.rs`, `query.rs`, `model.rs` and `mod.rs` in `src/things/` derive from things.py (Apache 2.0, see `LICENSE-APACHE`). Keep the notice at the top of those files, and add it to any new file translated from things.py
 - Keep `cargo clippy --all-targets` and `cargo fmt` clean; prefer `itertools` adaptors over hand-written loops where they read better
 
 ## Things URL Scheme Authentication

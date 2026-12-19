@@ -136,7 +136,7 @@
     "productivity",
     "macos"
   ],
-  "license": "MIT",
+  "license": "MIT AND Apache-2.0",
   "compatibility": {
     "claude_desktop": ">=0.10.0",
     "platforms": [

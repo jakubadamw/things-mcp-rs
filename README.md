@@ -349,6 +349,8 @@ things-mcp-rs/
 ├── build_mcpb.sh        # MCPB package build script
 ├── Cargo.toml           # Package metadata and dependencies
 ├── Cargo.lock           # Locked dependency versions
+├── LICENSE              # MIT License
+├── LICENSE-APACHE       # Apache License 2.0, for the code derived from things.py
 └── .env.example         # Sample environment configuration
 ```
 
@@ -386,3 +388,9 @@ things-mcp --transport http --host 0.0.0.0 --port 8000 --allowed-hosts my-mac.lo
 ```
 
 See `.env.example` for the available variables. The server does not read `.env` files itself; export the variables in the environment it is launched from.
+
+## License
+
+Things MCP is released under the [MIT License](LICENSE).
+
+The database reader in `src/things/` is derived from [things.py](https://github.com/thingsapi/things.py), copyright Alexander Willner and Michael Belfrage, and is used under the [Apache License 2.0](LICENSE-APACHE). Those files carry a notice saying so. The crate as a whole is therefore `MIT AND Apache-2.0`.

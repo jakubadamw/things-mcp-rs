@@ -1,3 +1,11 @@
+// Derived from things.py (https://github.com/thingsapi/things.py), version 1.1.0,
+// Copyright 2026 Alexander Willner & Michael Belfrage, licensed under the
+// Apache License, Version 2.0. A copy of that licence is in LICENSE-APACHE at
+// the root of this repository.
+//
+// This file has been changed from the original: it is a translation of parts
+// of things.py from Python to Rust, made in December 2026 for things-mcp.
+
 //! Filters for task queries and their translation to SQL.
 
 use std::{str::FromStr, sync::LazyLock};

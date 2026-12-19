@@ -19,8 +19,9 @@ mkdir -p dist/
 TEMP_DIR=$(mktemp -d)
 echo "Using temporary directory: $TEMP_DIR"
 
-# Copy the manifest and the binary it points at
-cp manifest.json "$TEMP_DIR/"
+# Copy the manifest, the licences the binary is distributed under, and the
+# binary the manifest points at
+cp manifest.json LICENSE LICENSE-APACHE "$TEMP_DIR/"
 mkdir -p "$TEMP_DIR/server"
 cp target/release/things-mcp "$TEMP_DIR/server/things-mcp"
 
