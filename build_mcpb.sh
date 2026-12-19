@@ -4,6 +4,12 @@ set -e
 
 echo "Building Things MCP bundle (.mcpb)..."
 
+# Build the server. The bundle carries the binary itself, so it runs on
+# machines without a Rust toolchain, but only on the architecture it was
+# built for (Apple silicon or Intel).
+echo "Compiling things-mcp..."
+cargo build --release --locked
+
 # Clean previous build
 echo "Cleaning previous builds..."
 rm -rf dist/
@@ -13,12 +19,10 @@ mkdir -p dist/
 TEMP_DIR=$(mktemp -d)
 echo "Using temporary directory: $TEMP_DIR"
 
-# Copy manifest (uvx will fetch the package from PyPI)
+# Copy the manifest and the binary it points at
 cp manifest.json "$TEMP_DIR/"
-
-# Create minimal stub (required by MCPB format, but uvx handles actual execution)
 mkdir -p "$TEMP_DIR/server"
-echo "# Stub file - actual server is fetched via uvx from PyPI" > "$TEMP_DIR/server/stub.py"
+cp target/release/things-mcp "$TEMP_DIR/server/things-mcp"
 
 # Extract version from manifest.json
 VERSION=$(grep '"version"' manifest.json | head -1 | sed 's/.*"version": *"\([^"]*\)".*/\1/')

@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+### Rewritten in Rust
+
+The server is now a Rust program rather than a Python package. `cargo install --path .` builds it and installs a single `things-mcp` binary into `~/.cargo/bin`; running it needs no Python, `uv` or virtual environment. The 26 tools keep their names, parameters, text output and structured content, checked call-by-call against the Python server on the things.py test database.
+
+- **MCP**: Built on [`rmcp`](https://crates.io/crates/rmcp), the official Rust SDK, in place of FastMCP. stdio remains the default transport; the HTTP transport is streamable HTTP at `/mcp`, as before.
+- **Database**: The read side is a port of things.py 1.1.0 onto `rusqlite`, with SQLite bundled into the binary. Filter values are bound as SQL parameters. The database is opened read-only.
+- **Configuration**: Every environment variable now has a command-line option as well (`--transport`, `--host`, `--port`, `--database`); see `things-mcp --help`.
+- **Tests**: The pytest suite is replaced by 214 Rust tests (`cargo test`). They build their own Things databases from a schema fixture, call every tool through an in-process MCP client, and launch the real binary over stdio and HTTP.
+- **MCPB**: The bundle now contains the compiled binary instead of a `uvx` launcher. Build it with `./build_mcpb.sh`.
+- **Docs**: README, CLAUDE.md and the integration test plan describe the Rust server. The README now lists tools under their real, underscored names (`get_inbox`, not `get-inbox`).
+
+### Behaviour changes
+
+- **Repeating To-Dos in Upcoming**: `get_upcoming` now includes the next occurrence of repeating to-dos, with a `next_instance_start_date` field, following things.py 1.1.0 (the Python server was locked to 1.0.1).
+- **Checklist Item Creation Dates**: A checklist item's `created` field is now its creation date. things.py reports the modification date there.
+- **HTTP Host Check**: When bound to a loopback address, the HTTP transport rejects requests whose `Host` header is not a loopback name, which stops web pages reaching the server by DNS rebinding. New `THINGS_MCP_ALLOWED_HOSTS` / `--allowed-hosts` setting to name the hosts to accept; when bound to a non-loopback address without it, any host is accepted, as before.
+- **Unknown Transport**: An unrecognised `THINGS_MCP_TRANSPORT` value is now an error at startup instead of silently meaning stdio.
+- **Blank Arguments**: Optional text arguments sent as empty strings are treated as not given.
+- **`search_advanced` `last`**: The window is now measured from the current instant, where things.py compared local creation times against UTC "now" (the skew `get_recent` already worked around in v0.8.2).
+- **`get_tag_usage`**: Returns text only; FastMCP additionally wrapped the string as `{"result": …}` structured content.
+- **Error Wording**: Messages for malformed arguments (for example an invalid `status` or date filter) and for a missing database are reworded. `update_area` quotes the new title and tags plainly in its confirmation, rather than as Python literals.
+
 ## v0.8.2 - 2026-10-25
 
 ### Bug fixes

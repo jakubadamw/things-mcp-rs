@@ -1,19 +1,11 @@
-# Python-generated files
-__pycache__/
-*.py[oc]
-build/
-dist/
-wheels/
-*.egg-info
-
-# Virtual environments
-.venv
+# Cargo build output
+/target/
 
 # Environment files
 .env
 
-# DXT build artifacts
-/server/
-*.dxt
+# MCPB build artifacts
+/dist/
+*.mcpb
 
 .DS_Store

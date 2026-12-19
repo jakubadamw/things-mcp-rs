@@ -10,14 +10,16 @@
     "email": "hal@robotonwheels.com",
     "url": "https://github.com/hald/things-mcp"
   },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jakubadamw/things-mcp-rs"
+  },
   "server": {
-    "type": "python",
-    "entry_point": "server/stub.py",
+    "type": "binary",
+    "entry_point": "server/things-mcp",
     "mcp_config": {
-      "command": "uvx",
-      "args": [
-        "things-mcp"
-      ]
+      "command": "${__dirname}/server/things-mcp",
+      "args": []
     }
   },
   "tools": [
