@@ -2,11 +2,16 @@
 
 This [Model Context Protocol (MCP)](https://modelcontextprotocol.io/introduction) server lets you use ChatGPT, Codex, Claude Desktop, and other MCP clients to interact with your task management data in [Things 3](https://culturedcode.com/things) from Cultured Code. You can ask your assistant to create tasks, analyze projects, help manage priorities, and more.
 
-This server leverages the [Things.py](https://github.com/thingsapi/things.py) library and the [Things URL Scheme](https://culturedcode.com/things/help/url-scheme/). 
+It is written in Rust and installs as a single self-contained binary, `things-mcp`: no interpreter, package manager or virtual environment is needed to run it. It reads the Things database directly and writes through the [Things URL Scheme](https://culturedcode.com/things/help/url-scheme/).
+
+This is a Rust rewrite of the original Python [things-mcp](https://github.com/hald/things-mcp) by Hal Dick; its database layer is a port of the [things.py](https://github.com/thingsapi/things.py) library. Tool names, parameters and output are the same as the Python server's.
+
+> [!NOTE]
+> This is an unofficial, independent project. It is not affiliated with or endorsed by Cultured Code. Things is a trademark of Cultured Code GmbH & Co. KG.
 
 ## Support the Project
 
-If you find this project helpful, consider supporting its development:
+If you find this project helpful, consider supporting the author of the original project:
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/haldick)
 
@@ -28,37 +33,50 @@ If you find this project helpful, consider supporting its development:
 - macOS (Things 3 is Mac-only)
 - Things 3 app with "Enable Things URLs" turned on (Settings → General)
 - An MCP client, such as the ChatGPT desktop app, Codex, Claude Desktop, or Claude Code
-- [uv](https://docs.astral.sh/uv/) Python package manager: `brew install uv`
+- A [Rust toolchain](https://www.rust-lang.org/tools/install), version 1.89 or newer, to build the server. Install it with [rustup](https://rustup.rs)
 
-### Install via uvx (Any MCP Client)
+### Install with Cargo (Any MCP Client)
 
-Things MCP is published on PyPI and can be run directly with `uvx`:
+From a checkout of this repository:
 
 ```bash
-uvx things-mcp
+git clone https://github.com/jakubadamw/things-mcp-rs
 ```
 
-Configure your MCP client to use `uvx` with `things-mcp` as the argument.
+```bash
+cd things-mcp-rs
+```
+
+```bash
+cargo install --path .
+```
+
+Or, without cloning first:
+
+```bash
+cargo install --git https://github.com/jakubadamw/things-mcp-rs
+```
+
+Either way the `things-mcp` binary lands in `~/.cargo/bin`, which `rustup` puts on your `PATH`. Check it with:
+
+```bash
+things-mcp --version
+```
+
+Configure your MCP client to run `things-mcp`, with no arguments. Apps launched from the Dock or Finder do not see your shell's `PATH`, so give them the full path instead, as printed by `which things-mcp` (typically `/Users/USERNAME/.cargo/bin/things-mcp`).
 
 ### Claude Desktop
 
-#### Option 1: One-Click Install (Recommended)
-
-1. Download the latest file from the [releases page](https://github.com/hald/things-mcp/releases)
-2. Double-click the `.mcpb` file
-3. Done!
-
-#### Option 2: Manual Config
+#### Option 1: Manual Config
 
 1. Go to **Claude → Settings → Developer → Edit Config**
-2. Add the Things server:
+2. Add the Things server, with the full path to the binary:
 
 ```json
 {
   "mcpServers": {
     "things": {
-      "command": "uvx",
-      "args": ["things-mcp"]
+      "command": "/Users/USERNAME/.cargo/bin/things-mcp"
     }
   }
 }
@@ -66,15 +84,25 @@ Configure your MCP client to use `uvx` with `things-mcp` as the argument.
 
 3. Save and restart Claude Desktop
 
+#### Option 2: MCPB Bundle
+
+Build a `.mcpb` bundle that carries the binary inside it, then double-click it to install:
+
+```bash
+./build_mcpb.sh
+```
+
+The bundle is written to `dist/`. Building it needs the `mcpb` packer (`npm install -g @anthropic-ai/mcpb`).
+
 ### Claude Code
 
 ```bash
-claude mcp add-json things '{"command":"uvx","args":["things-mcp"]}'
+claude mcp add things -- things-mcp
 ```
 
 To make it available globally (across all projects), add `-s user`:
 ```bash
-claude mcp add-json -s user things '{"command":"uvx","args":["things-mcp"]}'
+claude mcp add -s user things -- things-mcp
 ```
 
 ### ChatGPT Desktop and Codex
@@ -82,7 +110,7 @@ claude mcp add-json -s user things '{"command":"uvx","args":["things-mcp"]}'
 The ChatGPT desktop app, Codex CLI, and Codex IDE extension share the same local MCP configuration. The quickest way to add Things MCP is with the Codex CLI:
 
 ```bash
-codex mcp add things -- uvx things-mcp
+codex mcp add things -- things-mcp
 ```
 
 Confirm that the server is configured:
@@ -95,8 +123,8 @@ You can also configure it in the ChatGPT desktop app:
 
 1. Open **Settings → MCP servers**
 2. Select **Add server**
-3. Enter `things` as the name, choose **STDIO**, and enter the result of `which uvx` as the command to launch (should look similar to /opt/homebrew/bin/uvx)
-4. Enter `things-mcp` under arguments
+3. Enter `things` as the name, choose **STDIO**, and enter the result of `which things-mcp` as the command to launch (should look similar to /Users/USERNAME/.cargo/bin/things-mcp)
+4. Leave the arguments empty
 5. Save the server and select **Restart**
 
 > [!IMPORTANT]
@@ -129,61 +157,62 @@ After installation:
 ## Available Tools
 
 ### List Views
-- `get-inbox` - Get todos from Inbox
-- `get-today` - Get todos due today
-- `get-upcoming` - Get upcoming todos
-- `get-anytime` - Get todos from Anytime list
-- `get-someday` - Get todos from Someday list, including tasks in Someday projects
-- `get-logbook` - Get completed and canceled todos, optionally for one project
-- `get-trash` - Get trashed todos
+- `get_inbox` - Get todos from Inbox
+- `get_today` - Get todos due today
+- `get_upcoming` - Get upcoming todos
+- `get_anytime` - Get todos from Anytime list
+- `get_someday` - Get todos from Someday list, including tasks in Someday projects
+- `get_logbook` - Get completed and canceled todos, optionally for one project
+- `get_trash` - Get trashed todos
 
 ### Basic Operations
-- `get-todos` - Get todos, optionally filtered by project
-- `get-projects` - Get all projects
-- `get-areas` - Get all areas
+- `get_todos` - Get todos, optionally filtered by project
+- `get_projects` - Get all projects
+- `get_areas` - Get all areas
+- `get_headings` - Get headings, optionally for one project
 
 ### Tag Operations
-- `get-tags` - Get all tags
-- `get-tagged-items` - Get items with a specific tag
-- `get-tag-usage` - Report how many items use each tag, sorted by usage; flag unused tags for cleanup
+- `get_tags` - Get all tags
+- `get_tagged_items` - Get items with a specific tag
+- `get_tag_usage` - Report how many items use each tag, sorted by usage; flag unused tags for cleanup
 
 ### Search Operations
-- `search-todos` - Simple search by title/notes
-- `search-advanced` - Advanced search with multiple filters
+- `search_todos` - Simple search by title/notes
+- `search_advanced` - Advanced search with multiple filters
 
 ### Time-based Operations
-- `get-recent` - Get open items created within a rolling time window
+- `get_recent` - Get open items created within a rolling time window
 
 ### Things URL Scheme Operations
-- `add-todo` - Create a new todo
-- `add-project` - Create a new project
-- `add-area` - Create a new Area (via AppleScript; Things URL scheme has no add-area command)
-- `update-area` - Update an existing Area: rename or set tags (via AppleScript)
-- `update-todo` - Update an existing todo
-- `bulk-update-todos` - Apply the same update to many todos in a single operation
-- `update-project` - Update an existing project
-- `show-item` - Show a specific item or list in Things
-- `search-items` - Search for items in Things
+- `add_todo` - Create a new todo
+- `add_project` - Create a new project
+- `add_area` - Create a new Area (via AppleScript; Things URL scheme has no add_area command)
+- `update_area` - Update an existing Area: rename or set tags (via AppleScript)
+- `update_todo` - Update an existing todo
+- `bulk_update_todos` - Apply the same update to many todos in a single operation
+- `update_project` - Update an existing project
+- `show_item` - Show a specific item or list in Things
+- `search_items` - Search for items in Things
 
 ## Tool Parameters
 
 ### Pagination (most read tools)
-The list/search read tools (`get-inbox`, `get-today`, `get-upcoming`, `get-anytime`, `get-someday`, `get-logbook`, `get-trash`, `get-todos`, `get-projects`, `get-areas`, `get-tags`, `get-tagged-items`, `get-headings`, `search-todos`, `search-advanced`, `get-recent`) accept optional pagination:
-- `limit` - Maximum number of items to return (default: all; `get-logbook` defaults to 50)
+The list/search read tools (`get_inbox`, `get_today`, `get_upcoming`, `get_anytime`, `get_someday`, `get_logbook`, `get_trash`, `get_todos`, `get_projects`, `get_areas`, `get_tags`, `get_tagged_items`, `get_headings`, `search_todos`, `search_advanced`, `get_recent`) accept optional pagination:
+- `limit` - Maximum number of items to return (default: all; `get_logbook` defaults to 50)
 - `offset` - Number of items to skip from the start (default: 0)
 
 When neither is set, output is unchanged. When set, a `Showing X-Y of Z items` header is prepended so you know how much more there is. An `offset` past the end is reported distinctly from an empty result.
 
-These same read tools also return **structured content** alongside the human-readable text: MCP clients receive the raw item dicts plus `count`/`total`/`offset`/`limit` under `structured_content`, so data can be consumed programmatically without parsing the formatted text.
+These same read tools also return **structured content** alongside the human-readable text: MCP clients receive the raw items as JSON objects, plus `count`/`total`/`offset`/`limit` under `structuredContent`, so data can be consumed programmatically without parsing the formatted text.
 
-### get-todos
+### get_todos
 - `project_uuid` (optional) - Filter todos by project
 - `include_items` (optional, default: true) - Include checklist items
 
-### get-projects / get-areas / get-tags
+### get_projects / get_areas / get_tags
 - `include_items` (optional, default: false) - Include contained items
 
-### search-advanced
+### search_advanced
 - `status` - Filter by status (incomplete/completed/canceled)
 - `start_date` - Filter by start date (YYYY-MM-DD)
 - `deadline` - Filter by deadline (YYYY-MM-DD)
@@ -194,27 +223,27 @@ These same read tools also return **structured content** alongside the human-rea
 - `type` - Filter by item type (to-do/project/heading)
 - `last` - Filter by creation date (e.g., '3d' for last 3 days, '1w' for last week)
 
-### get-recent
+### get_recent
 - `period` (required) - Rolling window back from now (e.g., '1d' = the last 24 hours, '1w', '2m', '1y'); months ≈ 30 days, years ≈ 365 days. Returns open (incomplete) items only, newest first
 
-### get-logbook
+### get_logbook
 - `period` (optional, default: '7d') - Look-back window by completion date. Accepts `d`/`w`/`m`/`y` (e.g., '3d', '1w', '2m', '1y'); months ≈ 30 days, years ≈ 365 days
 - `limit` (optional, default: 50) - Maximum number of items to return
 - `project_uuid` (optional) - Only return items from this project, including items under its headings
 
 Returns both completed and canceled items; each item's `status` tells them apart.
 
-### get-tag-usage
+### get_tag_usage
 - `only_unused` (optional, default: false) - Return only tags that no item references (cleanup candidates)
 
-### update-todo (checklist & tags)
+### update_todo (checklist & tags)
 - `tags` - Replace all tags on the todo
 - `add_tags` - Append tags without removing existing ones
 - `checklist_items` - Replace the entire checklist with this list; pass an empty list (`[]`) to clear it. Omit it to leave the checklist unchanged
 - `prepend_checklist_items` - Add these items to the top of the checklist
 - `append_checklist_items` - Add these items to the bottom of the checklist
 
-### bulk-update-todos
+### bulk_update_todos
 Applies the same change to every todo in `ids` in a single operation. Requires the Things auth token to be enabled (Things → Settings → General → Enable Things URLs → Manage); the server reads it automatically.
 - `ids` (required) - List of todo UUIDs to update
 - `list` / `list_id` - Move all into a project/area (by title or UUID)
@@ -224,7 +253,7 @@ Applies the same change to every todo in `ids` in a single operation. Requires t
 - `heading` / `heading_id` - Move all under a heading (by title or UUID)
 - `completed` / `canceled` - Mark all completed or canceled
 
-### Scheduling with Reminders (add-todo, add-project, update-todo, update-project)
+### Scheduling with Reminders (add_todo, add_project, update_todo, update_project)
 - `when` - Accepts multiple formats:
   - Keywords: `today`, `tomorrow`, `evening`, `anytime`, `someday`
   - Date: `YYYY-MM-DD` (e.g., `2024-01-15`)
@@ -240,31 +269,50 @@ If it's not working:
 2. **Check that "Enable Things URLs" is turned on**
    - Open Things → Settings → General → Enable Things URLs
 
-3. **Claude Desktop can't find `uvx`**
-   - Install uv globally with Homebrew (`brew install uv`) 
-   - **Alternative**: Use the full path to `uvx` in your config. Find it with `which uvx` (typically `/Users/USERNAME/.local/bin/uvx`)
+3. **Your MCP client can't find `things-mcp`**
+   - Apps launched from the Dock or Finder do not inherit your shell's `PATH`. Use the full path to the binary in your config. Find it with `which things-mcp` (typically `/Users/USERNAME/.cargo/bin/things-mcp`)
+
+4. **The server can't find the Things database**
+   - It looks in the Things group container under `~/Library/Group Containers`. If your database lives elsewhere, point the server at its `main.sqlite` with the `THINGSDB` environment variable or the `--database` option
+
+5. **See what the server is doing**
+   - The server logs to standard error. Set `RUST_LOG=debug` in its environment for more detail
 
 ## Development
 
-### Running Tests
-
-The project includes a comprehensive unit test suite for the URL scheme and formatter modules.
+### Building and Running
 
 ```bash
-# Install test dependencies
-uv sync --extra test
+# Build and run the server (stdio transport, default)
+cargo run
 
+# Run with HTTP transport
+cargo run -- --transport http
+
+# Install the binary into ~/.cargo/bin
+cargo install --path .
+```
+
+### Running Tests
+
+The project includes a comprehensive test suite. Unit tests build small Things databases from `tests/fixtures/schema.sql`, so they run on any platform and do not need Things installed; nothing is sent to the Things app.
+
+```bash
 # Run all tests
-uv run pytest
+cargo test
 
-# Run tests with verbose output
-uv run pytest -v
-
-# Run a specific test file
-uv run pytest tests/test_url_scheme.py
+# Run the tests of one module
+cargo test --lib url_scheme
 
 # Run tests matching a pattern
-uv run pytest -k "test_add_todo"
+cargo test logbook
+
+# Run only the tests that launch the built binary
+cargo test --test binary
+
+# Lint and format
+cargo clippy --all-targets
+cargo fmt
 ```
 
 ### MCP Integration Test
@@ -276,50 +324,76 @@ See [`docs/mcp_integration_test_plan.md`](docs/mcp_integration_test_plan.md) for
 ### Project Structure
 
 ```
-things-mcp/
-├── src/things_mcp/      # Main package
-│   ├── __init__.py      # Package exports
-│   ├── __main__.py      # Entry point for python -m
-│   ├── server.py        # MCP server implementation
-│   ├── url_scheme.py    # Things URL scheme implementation
-│   └── formatters.py    # Data formatting utilities
-├── tests/               # Unit tests
-│   ├── conftest.py      # Test fixtures and configuration
-│   ├── test_url_scheme.py
-│   ├── test_formatters.py
-│   ├── test_someday_filtering.py
-│   └── test_mcp_server_filtering.py
+things-mcp-rs/
+├── src/
+│   ├── main.rs          # The things-mcp binary: options, logging, transports
+│   ├── lib.rs           # Library root
+│   ├── server/          # MCP server implementation
+│   │   ├── mod.rs       # Server type and shared helpers
+│   │   ├── read.rs      # Read tools (lists, search, tags, logbook)
+│   │   ├── write.rs     # Write tools (add, update, show)
+│   │   ├── pagination.rs# limit/offset handling and the result envelope
+│   │   └── tests.rs     # Tool tests, run through an in-process MCP client
+│   ├── things/          # Reading the Things database (a port of things.py)
+│   │   ├── database.rs  # Opening the database; lists, areas, tags
+│   │   ├── query.rs     # Task queries and filters
+│   │   ├── model.rs     # Tasks, areas, tags, checklist items
+│   │   └── tests.rs
+│   ├── url_scheme.rs    # Things URL scheme implementation
+│   ├── app.rs           # Talking to the Things app (open, AppleScript)
+│   ├── formatters.rs    # Data formatting utilities
+│   └── test_support.rs  # Fixture database and recording app for tests
+├── tests/
+│   ├── binary.rs        # Launches the binary over stdio and HTTP
+│   └── fixtures/schema.sql  # The Things tables the server reads
 ├── docs/                # Documentation
 │   └── mcp_integration_test_plan.md  # Claude-executable integration test
 ├── manifest.json        # MCPB package manifest
 ├── build_mcpb.sh        # MCPB package build script
-├── pyproject.toml       # Project dependencies, build config, and pytest config
-├── .env.example         # Sample environment configuration
-└── run.sh               # Convenience runner script
+├── Cargo.toml           # Package metadata and dependencies
+├── Cargo.lock           # Locked dependency versions
+├── LICENSE              # MIT License
+├── LICENSE-APACHE       # Apache License 2.0, for the code derived from things.py
+└── .env.example         # Sample environment configuration
 ```
 
 ### HTTP Transport
 
-By default, the server uses stdio transport for communication with MCP clients. For remote access scenarios, you can run the server with HTTP transport.
+By default, the server uses stdio transport for communication with MCP clients. For remote access scenarios, you can run the server with HTTP transport. It then serves MCP (streamable HTTP) at `/mcp`.
 
 #### Configuration
 
-Set these environment variables to enable HTTP transport:
+Each setting can be given as an environment variable or as a command-line option:
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `THINGS_MCP_TRANSPORT` | `stdio` | Transport type: `stdio` or `http` |
-| `THINGS_MCP_HOST` | `127.0.0.1` | HTTP server bind address |
-| `THINGS_MCP_PORT` | `8000` | HTTP server port |
+| Variable | Option | Default | Description |
+|----------|--------|---------|-------------|
+| `THINGS_MCP_TRANSPORT` | `--transport` | `stdio` | Transport type: `stdio` or `http` |
+| `THINGS_MCP_HOST` | `--host` | `127.0.0.1` | HTTP server bind address |
+| `THINGS_MCP_PORT` | `--port` | `8000` | HTTP server port |
+| `THINGS_MCP_ALLOWED_HOSTS` | `--allowed-hosts` | see below | Comma-separated `Host` header values to accept |
+| `THINGSDB` | `--database` | found automatically | Path to the Things `main.sqlite` |
+
+When bound to a loopback address the server only answers requests addressed to `localhost`, `127.0.0.1` or `::1`, which protects it from DNS-rebinding attacks by web pages. When bound to any other address it accepts every host name unless `THINGS_MCP_ALLOWED_HOSTS` says otherwise.
+
+> [!WARNING]
+> The HTTP transport has no authentication. Anyone who can reach the port can read and change your Things data, so bind to a non-loopback address only on a network you trust.
 
 #### Example
 
 ```bash
-# Using uvx
-THINGS_MCP_TRANSPORT=http THINGS_MCP_HOST=0.0.0.0 THINGS_MCP_PORT=8000 uvx things-mcp
-
-# Or from source
-THINGS_MCP_TRANSPORT=http THINGS_MCP_HOST=0.0.0.0 THINGS_MCP_PORT=8000 uv run things-mcp
+THINGS_MCP_TRANSPORT=http THINGS_MCP_HOST=0.0.0.0 THINGS_MCP_PORT=8000 things-mcp
 ```
 
-See `.env.example` for a sample configuration file.
+The same, with options, and restricted to one host name:
+
+```bash
+things-mcp --transport http --host 0.0.0.0 --port 8000 --allowed-hosts my-mac.local:8000
+```
+
+See `.env.example` for the available variables. The server does not read `.env` files itself; export the variables in the environment it is launched from.
+
+## License
+
+Things MCP is released under the [MIT License](LICENSE).
+
+The database reader in `src/things/` is derived from [things.py](https://github.com/thingsapi/things.py), copyright Alexander Willner and Michael Belfrage, and is used under the [Apache License 2.0](LICENSE-APACHE). Those files carry a notice saying so. The crate as a whole is therefore `MIT AND Apache-2.0`.

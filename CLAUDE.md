@@ -6,90 +6,100 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### Development Setup
 ```bash
-# Install dependencies (uses uv package manager)
-uv sync
+# Build
+cargo build
 
 # Run the MCP server (stdio transport, default)
-uv run things-mcp
+cargo run
 
-# Run with HTTP transport
-THINGS_MCP_TRANSPORT=http uv run things-mcp
+# Run with HTTP transport (served at /mcp)
+THINGS_MCP_TRANSPORT=http cargo run
+cargo run -- --transport http --port 8000
+
+# Install the `things-mcp` binary into ~/.cargo/bin
+cargo install --path .
 ```
 
 ### Testing
 
-The project includes a comprehensive unit test suite covering URL scheme construction and data formatting functions.
-
 ```bash
-# Install test dependencies
-uv sync --extra test
-
 # Run all tests
-uv run pytest
+cargo test
 
-# Run tests with verbose output
-uv run pytest -v
-
-# Run specific test file
-uv run pytest tests/test_url_scheme.py
+# Run the tests of one module
+cargo test --lib url_scheme
+cargo test --lib server::
 
 # Run tests matching a pattern
-uv run pytest -k "test_format"
+cargo test logbook
+
+# Run only the tests that launch the built binary (stdio + HTTP)
+cargo test --test binary
+
+# Lint and format; keep both clean
+cargo clippy --all-targets
+cargo fmt
 ```
 
-Test coverage includes:
-- All URL construction functions (add, update, show, search)
-- Authentication token handling
-- Data formatting for todos, projects, areas, and tags
-- Error handling and edge cases
-- Mock external dependencies (Things.py, shell commands)
+Tests never touch a real Things installation: database tests build a temporary SQLite file from `tests/fixtures/schema.sql`, and write tools are given a `RecordingApp` that records the URLs and AppleScripts it is asked to run instead of running them. The suite therefore passes on Linux as well as macOS.
 
 ## Architecture Overview
 
-This is a Model Context Protocol (MCP) server that bridges Claude Desktop with the Things 3 task management app on macOS. The architecture consists of:
+This is a Model Context Protocol (MCP) server, written in Rust, that bridges MCP clients with the Things 3 task management app on macOS. It is a rewrite of the Python `hald/things-mcp`; tool names, parameters and output are kept identical to it. The crate is a library (`things_mcp`) plus a binary (`things-mcp`).
 
-1. **src/things_mcp/server.py** - Main MCP server implementation using FastMCP (3.x)
-   - Defines all MCP tools for interacting with Things (26 tools)
-   - List views (inbox, today, upcoming, etc.)
-   - CRUD operations for todos/projects/areas (Areas have create/read/update — no delete by design; see below)
-   - Search and tag operations
-   - Things URL scheme integration
-   - Implements Someday project filtering to match Things UI behavior
-   - **Pagination + structured responses**: the 16 list/search read tools accept optional `limit`/`offset` and return a FastMCP `ToolResult` carrying both a human-readable text channel and a `structured_content` envelope `{items, count, total, offset, limit}`. Two helpers drive this: `_paginate_format` (text) and `_paginate_result` (wraps text + JSON-safe structured data); `_error_result` wraps early-return/validation errors. `get_tag_usage` intentionally stays a plain string.
+1. **src/main.rs** - The binary
+   - `clap` options, each also settable by environment variable: `--transport` (`THINGS_MCP_TRANSPORT`), `--host`, `--port`, `--allowed-hosts`, `--database` (`THINGSDB`)
+   - Logs with `tracing` to standard error (standard output carries the protocol on stdio)
+   - stdio transport by default; streamable HTTP at `/mcp` via `axum`, with a `Host` allowlist against DNS rebinding
 
-2. **src/things_mcp/url_scheme.py** - Things URL scheme + AppleScript implementation
-   - Constructs Things URLs for various operations
-   - Uses shell script with `open -g` to execute URLs without bringing Things to foreground
+2. **src/server/** - MCP server implementation using `rmcp`, the official Rust SDK (26 tools)
+   - `mod.rs` - `ThingsServer`, the `Backend` (database path + `ThingsApp`), and `run`, which moves blocking database work onto a blocking thread and turns failures into tool errors
+   - `read.rs` - 17 read tools: list views, todos/projects/areas/tags/headings, search, logbook, recent, tag usage. Implements Someday project filtering to match Things UI behaviour
+   - `write.rs` - 9 write tools: add/update todos and projects, bulk update, show, search, and Area create/update (Areas have create/read/update — no delete by design)
+   - `pagination.rs` - **Pagination + structured responses**: the 16 list/search read tools accept optional `limit`/`offset` and return a `CallToolResult` carrying both a human-readable text block and `structured_content` shaped `{items, count, total, offset, limit}`. `Pagination::validate` checks the arguments before any database access; `paginate` builds the result; `rejected` (in `mod.rs`) wraps validation errors as text plus `{"error": …}`. `get_tag_usage` intentionally returns text only
+   - Tools are declared with `#[tool]` in two `#[tool_router]` impl blocks; a tool's doc comment is its description, and its parameter struct (`Deserialize` + `JsonSchema`) is its input schema, with field doc comments as parameter descriptions
+
+3. **src/things/** - Reading the Things SQLite database (a port of things.py 1.1.0)
+   - `database.rs` - Locating and opening the database (read-only), version check, auth token, list views (`inbox`, `today`, `upcoming`, …), areas, tags, lookup by UUID
+   - `query.rs` - `TaskQuery` and its SQL: filters, date filters (`DateFilter`), periods, Things' packed date and time encodings. Values are always bound as parameters, never spliced into SQL
+   - `model.rs` - `Task`, `Area`, `Tag`, `ChecklistItem`; their `Serialize` output is the structured content, with the same field names and order as things.py's dicts
+
+4. **src/url_scheme.rs** - Things URL scheme
+   - Request structs (`AddTodo`, `UpdateTodo`, …) that double as tool parameter schemas and build `things:///…` URLs
+   - Bulk updates go through the `things:///json` command
    - Handles authentication tokens for update operations
-   - `add_area`/`update_area` use AppleScript (`osascript`) since the Things URL scheme has no area commands; all user-supplied strings are escaped (`\` then `"`) before being embedded in the AppleScript string literal to prevent injection, and `osascript` is invoked with an argv list (no shell)
 
-3. **src/things_mcp/formatters.py** - Data formatting utilities
+5. **src/app.rs** - Talking to the Things app
+   - `ThingsApp` trait, so tests can substitute a recorder; `MacThingsApp` is the real one
+   - Opens URLs with `open -g` (via `osascript`, falling back to `open` directly) so Things stays in the background
+   - `add_area`/`update_area` use AppleScript since the Things URL scheme has no area commands; all user-supplied strings are escaped (`\` then `"`) before being embedded in the AppleScript string literal to prevent injection, and `osascript` is invoked with an argument list (no shell)
+
+6. **src/formatters.rs** - Data formatting utilities
    - Converts Things database objects to human-readable text
    - Handles nested data (projects within areas, checklist items, etc.)
 
-4. **tests/** - Unit test suite (192 tests)
-   - **conftest.py** - Pytest fixtures and mock data
-   - **_helpers.py** - `tool_text()` reads the text channel from a `ToolResult` (or a plain-string result) so text assertions work across both return shapes
-   - **test_url_scheme.py** - Tests for URL construction
-   - **test_formatters.py** - Tests for data formatting
-   - **test_things_server.py** - Tests for server tools (incl. pagination + structured-content shape)
-   - **test_things_server_headings.py** - Tests for heading functionality
-   - **test_someday_filtering.py** - Tests for Someday project filtering
-   - **test_mcp_server_filtering.py** - Integration tests for MCP server filtering
+7. **Tests** (214 tests)
+   - **src/test_support.rs** - `Fixture` (temporary Things database with builders for tasks, areas, tags, checklists) and `RecordingApp`
+   - **src/things/tests.rs**, **src/things/query.rs** - Database queries and filters
+   - **src/url_scheme/tests.rs** - URL construction
+   - **src/formatters/tests.rs** - Data formatting
+   - **src/server/tests.rs** - Every tool, called by name with JSON arguments through an in-process MCP client (pagination, structured-content shape, Someday filtering, logbook, headings, bulk updates, …)
+   - **tests/binary.rs** - Launches the built binary: MCP over stdio, MCP over HTTP, `Host` allowlist, CLI options
 
 ## Key Implementation Details
 
-- Uses things.py library for reading Things SQLite database
+- Reads use `rusqlite` (bundled SQLite) directly on the Things database, opened read-only
 - Write operations use the Things URL scheme API, except Area create/update which use AppleScript (`osascript`)
-- FastMCP (3.x) provides the MCP protocol implementation
-- Read tools return a `ToolResult` (human-readable text + `structured_content`); write/report tools and error paths return plain strings
-- Error handling for invalid UUIDs and missing parameters; pagination args validated by `_validate_pagination`
-- Supports filtering and including nested items via parameters
+- `rmcp` provides the MCP protocol implementation; `jiff` handles dates and times (local-time strings, as things.py produces)
+- Read tools return text + `structured_content`; write/report tools return text only
+- Validation problems (bad pagination, unknown project UUID, bad period) are ordinary results carrying `{"error": …}`; real failures (database unavailable, unknown tag, Things not responding) are results with `is_error` set and text starting `Error: `
+- Blank optional string arguments are treated as absent
 - **Someday Project Filtering**: Tasks from Someday projects are filtered out of Today, Upcoming, and Anytime views to match the Things UI behavior and reduce clutter
-- Unit tests mock all external dependencies (Things.py, shell commands)
-- Pytest configuration in pyproject.toml with async support
 - Supports both stdio (default) and HTTP transport modes
+- **Naming**: this is an unofficial project. The server identifies itself as `things-mcp` / "Things MCP (unofficial)" (`get_info` in `src/server/mod.rs`), never as plain "Things"; keep the "not affiliated with or endorsed by Cultured Code" wording in the README, manifest and server description
+- **Licensing**: the project is MIT, but `database.rs`, `query.rs`, `model.rs` and `mod.rs` in `src/things/` derive from things.py (Apache 2.0, see `LICENSE-APACHE`). Keep the notice at the top of those files, and add it to any new file translated from things.py
+- Keep `cargo clippy --all-targets` and `cargo fmt` clean; prefer `itertools` adaptors over hand-written loops where they read better
 
 ## Things URL Scheme Authentication
 
-For update operations, the server automatically fetches and includes the auth-token from things.py. This allows updating existing items without user intervention.
+For update operations, the server automatically reads the auth-token from the Things database (`TMSettings`) and includes it. This allows updating existing items without user intervention.

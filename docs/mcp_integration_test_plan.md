@@ -54,7 +54,7 @@ Call each tool and confirm it responds without error:
 
 ### 1.4 Structured Response & Pagination Verification
 
-The read tools return **two channels** in every result: the human-readable **text** and a machine-readable **`structured_content`** object shaped `{items, count, total, offset, limit}`. `items` holds the full item dicts (the same data the text renders); the other keys are the pagination envelope. These checks confirm both channels are present and consistent, and that `limit`/`offset` shrink them together.
+The read tools return **two channels** in every result: the human-readable **text** and a machine-readable **`structured_content`** object shaped `{items, count, total, offset, limit}`. `items` holds the full items as JSON objects (the same data the text renders); the other keys are the pagination envelope. These checks confirm both channels are present and consistent, and that `limit`/`offset` shrink them together.
 
 > **Client note:** clients differ in which channel they show the model. Claude Desktop surfaces only `structured_content` (so the `Showing X-Y of Z items` header and text-only annotations like "(inherited from project)" can't be checked there), while Cowork surfaces only the text (so the envelope, `reminder_time`, structured `start`/`start_date`, and area tags can't be checked there). For full coverage, run the plan in both, or note which checks were skipped.
 
@@ -153,7 +153,7 @@ when: "2030-01-01@10:00"
 
 - [ ] Reminder todo created successfully
 
-> **Why 2030 and not a far-future sentinel:** Things stores start dates in a packed integer whose **year field maxes out at 2047**. A date in 2048 or later (e.g. the old `2099` value used here) still sorts as "future" — so the item *does* land in Upcoming — but things.py cannot decode the year, and the structured `start_date` comes back `null`. Keep the year ≤ 2047 (a near-future date like 2030 is ideal) so structured-field checks see a real date. The same ceiling applies to `deadline` (see Phase 2.3).
+> **Why 2030 and not a far-future sentinel:** Things stores start dates in a packed integer whose **year field maxes out at 2047**. A date in 2048 or later (e.g. the old `2099` value used here) still sorts as "future" — so the item *does* land in Upcoming — but the year cannot be decoded from the packed field, and the structured `start_date` does not come back as the date that was set. Keep the year ≤ 2047 (a near-future date like 2030 is ideal) so structured-field checks see a real date. The same ceiling applies to `deadline` (see Phase 2.3).
 
 ### 2.5 Create Test Area
 Call `add_area` with:
@@ -214,7 +214,7 @@ Call `get_upcoming`
 - [ ] Response does NOT contain `[MCP-TEST] Project Task 1`
 - [ ] Response does NOT contain `[MCP-TEST] Project Task 2`
 - [ ] Response DOES contain `[MCP-TEST] Reminder Todo` — this item has `when: "2030-01-01@10:00"`, which sets a future start date, placing it in the Upcoming view rather than Someday
-- [ ] **Reminder-time check:** the Reminder Todo's structured item carries `reminder_time: "10:00"` (added in things.py 1.0.1; the field is omitted entirely on items with no reminder, so its absence elsewhere is expected), and the text channel shows `Reminder: 10:00` under `Start Date: 2030-01-01`
+- [ ] **Reminder-time check:** the Reminder Todo's structured item carries `reminder_time: "10:00"` (the field is omitted entirely on items with no reminder, so its absence elsewhere is expected), and the text channel shows `Reminder: 10:00` under `Start Date: 2030-01-01`
 - [ ] **Structured-field check:** in the `get_upcoming` result's structured items, the Reminder Todo reports `start: "Someday"` with a populated `start_date` of `2030-01-01`. The `"Someday"` start value is correct — Things keeps future-scheduled items in the Someday start-bucket and surfaces them in Upcoming via their future `start_date` (this is exactly how `upcoming()` is defined). The `start_date` must be a real date, not `null` (a `null` here means the year exceeded the 2047 packed-date ceiling — see Phase 2.4). In the text channel the same fields appear as `List: Someday` and `Start Date: 2030-01-01`
 
 ### 3.5 Positive Presence in Today View
@@ -520,4 +520,4 @@ List all items with their UUIDs that were created and then canceled:
 - The Things URL scheme cannot create new tags - only existing tags can be assigned to items
 - `add_area` and `update_area` manage Areas via AppleScript (the URL scheme has no area commands), but there is no MCP tool to delete an Area — deleting one in Things also deletes its child projects, so it is intentionally omitted. Test Areas must be removed manually in the Things app
 - If a tag was used in testing, it will remain on the canceled items in the Logbook
-- **Packed-date year ceiling (≤ 2047):** Things stores `start_date` and `deadline` as a packed integer with an 11-bit year field (max 2047). Dates from 2048 onward still sort as "future" (so items appear in Upcoming) but cannot be decoded by things.py, so the structured `start_date`/`deadline` come back `null`. This is an upstream things.py / Things on-disk-format limit, not a things-mcp bug. Tests use near-future dates (≤ 2047) so structured-field assertions see real values.
+- **Packed-date year ceiling (≤ 2047):** Things stores `start_date` and `deadline` as a packed integer with an 11-bit year field (max 2047). Dates from 2048 onward still sort as "future" (so items appear in Upcoming) but cannot be decoded from the packed field, so the structured `start_date`/`deadline` do not come back as the dates that were set. This is a limit of the Things on-disk format as the server reads it (the decoding follows the things.py library), not a bug in the tools. Tests use near-future dates (≤ 2047) so structured-field assertions see real values.
