@@ -5,7 +5,7 @@ use std::{path::PathBuf, sync::Arc};
 use rmcp::{
     ErrorData, ServerHandler,
     handler::server::router::tool::ToolRouter,
-    model::{CallToolResult, ContentBlock},
+    model::{CallToolResult, ContentBlock, Implementation, ServerCapabilities, ServerConfig},
     tool_handler,
 };
 use serde_json::json;
@@ -85,8 +85,22 @@ impl ThingsServer {
     }
 }
 
-#[tool_handler(router = self.tool_router, name = "Things")]
-impl ServerHandler for ThingsServer {}
+#[tool_handler(router = self.tool_router)]
+impl ServerHandler for ThingsServer {
+    /// How the server introduces itself to clients: as this project, by its
+    /// own name, and not as the Things app or anything of its makers'.
+    fn get_info(&self) -> ServerConfig {
+        ServerConfig::new(ServerCapabilities::builder().enable_tools().build()).with_server_info(
+            Implementation::new(env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"))
+                .with_title("Things MCP (unofficial)")
+                .with_description(
+                    "Unofficial Model Context Protocol server for the Things 3 task manager. \
+                     Not affiliated with or endorsed by Cultured Code.",
+                )
+                .with_website_url(env!("CARGO_PKG_REPOSITORY")),
+        )
+    }
+}
 
 /// A plain-text result.
 fn text(message: impl Into<String>) -> CallToolResult {

@@ -19,6 +19,7 @@ The server is now a Rust program rather than a Python package. `cargo install --
 
 ### Behaviour changes
 
+- **Server Name**: The server now introduces itself to MCP clients as `things-mcp`, titled "Things MCP (unofficial)", where it used to call itself plain `Things`. Its description, the README and the bundle manifest state that the project is not affiliated with or endorsed by Cultured Code.
 - **Repeating To-Dos in Upcoming**: `get_upcoming` now includes the next occurrence of repeating to-dos, with a `next_instance_start_date` field, following things.py 1.1.0 (the Python server was locked to 1.0.1).
 - **Checklist Item Creation Dates**: A checklist item's `created` field is now its creation date. things.py reports the modification date there.
 - **HTTP Host Check**: When bound to a loopback address, the HTTP transport rejects requests whose `Host` header is not a loopback name, which stops web pages reaching the server by DNS rebinding. New `THINGS_MCP_ALLOWED_HOSTS` / `--allowed-hosts` setting to name the hosts to accept; when bound to a non-loopback address without it, any host is accepted, as before.

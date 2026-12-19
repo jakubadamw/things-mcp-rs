@@ -1,10 +1,10 @@
 {
   "manifest_version": "0.3",
   "name": "things-mcp",
-  "display_name": "Things MCP",
+  "display_name": "Things MCP (unofficial)",
   "version": "0.8.2",
-  "description": "Model Context Protocol server for Things 3 task management app",
-  "long_description": "This extension provides comprehensive task management capabilities through the Things 3 app. It allows you to view, create, update, and search todos, projects, areas, and tags.",
+  "description": "Unofficial Model Context Protocol server for the Things 3 task management app",
+  "long_description": "This extension provides comprehensive task management capabilities through the Things 3 app. It allows you to view, create, update, and search todos, projects, areas, and tags. This is an unofficial, independent project: it is not affiliated with or endorsed by Cultured Code. Things is a trademark of Cultured Code GmbH & Co. KG.",
   "author": {
     "name": "Hal Dick",
     "email": "hal@robotonwheels.com",

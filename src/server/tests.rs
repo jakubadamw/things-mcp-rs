@@ -114,8 +114,20 @@ async fn server_identifies_itself_and_lists_every_tool() {
 
     let info = harness.client.peer_info().expect("server info");
     let implementation = info.server_info.as_ref().expect("implementation");
-    assert_eq!(implementation.name, "Things");
+    assert_eq!(implementation.name, "things-mcp");
     assert_eq!(implementation.version, env!("CARGO_PKG_VERSION"));
+    assert_eq!(
+        implementation.title.as_deref(),
+        Some("Things MCP (unofficial)")
+    );
+    assert!(
+        implementation
+            .description
+            .as_deref()
+            .is_some_and(|text| text.contains("Not affiliated with or endorsed by Cultured Code")),
+        "the server disclaims any connection with the makers of Things"
+    );
+    assert!(info.capabilities.tools.is_some());
 
     let tools = harness.client.list_all_tools().await.unwrap();
     assert_eq!(

@@ -181,7 +181,7 @@ async fn serves_mcp_over_http() {
         .await;
 
     assert!(response.starts_with("HTTP/1.1 200"), "{response}");
-    assert!(response.contains(r#""name":"Things""#), "{response}");
+    assert!(response.contains(r#""name":"things-mcp""#), "{response}");
 }
 
 #[tokio::test]

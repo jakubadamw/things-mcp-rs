@@ -6,6 +6,9 @@ It is written in Rust and installs as a single self-contained binary, `things-mc
 
 This is a Rust rewrite of the original Python [things-mcp](https://github.com/hald/things-mcp) by Hal Dick; its database layer is a port of the [things.py](https://github.com/thingsapi/things.py) library. Tool names, parameters and output are the same as the Python server's.
 
+> [!NOTE]
+> This is an unofficial, independent project. It is not affiliated with or endorsed by Cultured Code. Things is a trademark of Cultured Code GmbH & Co. KG.
+
 ## Support the Project
 
 If you find this project helpful, consider supporting the author of the original project:
